@@ -26,6 +26,6 @@ prisma.$connect()
     });
   })
   .catch((error: unknown) => {
-    console.error('Could not connect to PostgreSQL:', error);
+    console.error('Could not connect to the learning database:', error);
     process.exitCode = 1;
   });

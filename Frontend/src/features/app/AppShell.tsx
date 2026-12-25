@@ -73,7 +73,10 @@ export const AppShell = ({ user, activeView, focused = false, previewMode = fals
           <button className="brand-lockup" onClick={() => onNavigate('dashboard')} aria-label="לעמוד הראשי">
             <span className="brand-mark"><BookOpen size={20} /></span><span className="brand-name">English <small>Learning</small></span>
           </button>
-          <button className="icon-button" title="התנתקות" aria-label="התנתקות" onClick={onLogout}><LogOut size={18} /></button>
+          <div className="mobile-header-actions">
+            {user.role === 'ADMIN' && <button className={`icon-button${activeView === 'admin' ? ' active' : ''}`} title="ניהול תוכן" aria-label="ניהול תוכן" onClick={() => onNavigate('admin')}><ShieldCheck size={18} /></button>}
+            <button className="icon-button" title="התנתקות" aria-label="התנתקות" onClick={onLogout}><LogOut size={18} /></button>
+          </div>
         </header>
       )}
       {previewMode && <div className="preview-mode-banner" role="status"><Eye size={16} /><span>תצוגת ממשק בלבד · אין חיבור לשרת או שמירת נתונים</span><button onClick={onLogout}>יציאה מתצוגה</button></div>}

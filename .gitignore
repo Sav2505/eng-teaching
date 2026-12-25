@@ -25,3 +25,5 @@ dist-ssr
 
 # Ignore .env file
 .env
+Backend/prisma/dev.db
+Backend/prisma/dev.db-journal

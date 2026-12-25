@@ -1,271 +1,252 @@
--- CreateSchema
-CREATE SCHEMA IF NOT EXISTS "public";
-
--- CreateEnum
-CREATE TYPE "UserRole" AS ENUM ('ADMIN', 'USER');
-
--- CreateEnum
-CREATE TYPE "WordSelfAssessment" AS ENUM ('KNOWN', 'MEDIUM', 'UNKNOWN');
-
--- CreateEnum
-CREATE TYPE "ChapterStatus" AS ENUM ('DRAFT', 'PUBLISHED', 'ARCHIVED');
-
--- CreateEnum
-CREATE TYPE "LearningSessionStatus" AS ENUM ('IN_PROGRESS', 'COMPLETED', 'ABANDONED');
-
--- CreateEnum
-CREATE TYPE "GameType" AS ENUM ('MEMORY', 'TARGET_SHOOTING', 'BASKETBALL', 'SENTENCE_COMPLETION');
-
 -- CreateTable
 CREATE TABLE "users" (
-    "id" UUID NOT NULL,
-    "email" VARCHAR(320) NOT NULL,
-    "name" VARCHAR(120) NOT NULL,
-    "passwordHash" VARCHAR(255) NOT NULL,
-    "role" "UserRole" NOT NULL DEFAULT 'USER',
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "email" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "passwordHash" TEXT NOT NULL,
+    "role" TEXT NOT NULL DEFAULT 'USER',
     "dailyGoalMinutes" INTEGER NOT NULL DEFAULT 10,
-    "preferredStudyMode" VARCHAR(20) NOT NULL DEFAULT 'MIXED',
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "users_pkey" PRIMARY KEY ("id")
+    "preferredStudyMode" TEXT NOT NULL DEFAULT 'MIXED',
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL
 );
 
 -- CreateTable
 CREATE TABLE "auth_sessions" (
-    "id" UUID NOT NULL,
-    "userId" UUID NOT NULL,
-    "tokenHash" VARCHAR(64) NOT NULL,
-    "expiresAt" TIMESTAMP(3) NOT NULL,
-    "revokedAt" TIMESTAMP(3),
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "auth_sessions_pkey" PRIMARY KEY ("id")
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "tokenHash" TEXT NOT NULL,
+    "expiresAt" DATETIME NOT NULL,
+    "revokedAt" DATETIME,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "auth_sessions_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "user_invitations" (
-    "id" UUID NOT NULL,
-    "email" VARCHAR(320) NOT NULL,
-    "role" "UserRole" NOT NULL DEFAULT 'USER',
-    "tokenHash" VARCHAR(64) NOT NULL,
-    "expiresAt" TIMESTAMP(3) NOT NULL,
-    "acceptedAt" TIMESTAMP(3),
-    "createdById" UUID NOT NULL,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "user_invitations_pkey" PRIMARY KEY ("id")
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "email" TEXT NOT NULL,
+    "role" TEXT NOT NULL DEFAULT 'USER',
+    "tokenHash" TEXT NOT NULL,
+    "expiresAt" DATETIME NOT NULL,
+    "acceptedAt" DATETIME,
+    "createdById" TEXT NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "user_invitations_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "users" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "levels" (
-    "id" UUID NOT NULL,
-    "code" VARCHAR(80) NOT NULL,
-    "name" VARCHAR(100) NOT NULL,
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "code" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
     "sortOrder" INTEGER NOT NULL,
     "isActive" BOOLEAN NOT NULL DEFAULT true,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "levels_pkey" PRIMARY KEY ("id")
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL
 );
 
 -- CreateTable
 CREATE TABLE "chapters" (
-    "id" UUID NOT NULL,
-    "stableKey" VARCHAR(180) NOT NULL,
-    "levelId" UUID NOT NULL,
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "stableKey" TEXT NOT NULL,
+    "levelId" TEXT NOT NULL,
     "number" INTEGER NOT NULL,
-    "name" VARCHAR(120) NOT NULL,
-    "description" VARCHAR(1000) NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT NOT NULL,
     "difficulty" INTEGER,
     "sortOrder" INTEGER NOT NULL,
-    "status" "ChapterStatus" NOT NULL DEFAULT 'DRAFT',
+    "status" TEXT NOT NULL DEFAULT 'DRAFT',
     "isEnabled" BOOLEAN NOT NULL DEFAULT true,
-    "sourceHash" VARCHAR(64),
+    "sourceHash" TEXT,
     "contentVersion" INTEGER NOT NULL DEFAULT 1,
-    "publishedAt" TIMESTAMP(3),
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "chapters_pkey" PRIMARY KEY ("id")
+    "publishedAt" DATETIME,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL,
+    CONSTRAINT "chapters_levelId_fkey" FOREIGN KEY ("levelId") REFERENCES "levels" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "words" (
-    "id" UUID NOT NULL,
-    "language" VARCHAR(10) NOT NULL DEFAULT 'en',
-    "lemma" VARCHAR(100) NOT NULL,
-    "normalizedLemma" VARCHAR(120) NOT NULL,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "words_pkey" PRIMARY KEY ("id")
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "language" TEXT NOT NULL DEFAULT 'en',
+    "lemma" TEXT NOT NULL,
+    "normalizedLemma" TEXT NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- CreateTable
 CREATE TABLE "word_senses" (
-    "id" UUID NOT NULL,
-    "wordId" UUID NOT NULL,
-    "senseKey" VARCHAR(180) NOT NULL,
-    "translation" VARCHAR(240) NOT NULL,
-    "partOfSpeech" VARCHAR(40) NOT NULL,
-    "exampleSentence" VARCHAR(300) NOT NULL,
-    "exampleTranslation" VARCHAR(400) NOT NULL,
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "wordId" TEXT NOT NULL,
+    "senseKey" TEXT NOT NULL,
+    "translation" TEXT NOT NULL,
+    "partOfSpeech" TEXT NOT NULL,
+    "exampleSentence" TEXT NOT NULL,
+    "exampleTranslation" TEXT NOT NULL,
     "difficulty" INTEGER NOT NULL,
-    "synonyms" TEXT[] DEFAULT ARRAY[]::TEXT[],
-    "pronunciation" VARCHAR(100),
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "word_senses_pkey" PRIMARY KEY ("id")
+    "synonyms" JSONB NOT NULL DEFAULT [],
+    "pronunciation" TEXT,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL,
+    CONSTRAINT "word_senses_wordId_fkey" FOREIGN KEY ("wordId") REFERENCES "words" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "chapter_words" (
-    "chapterId" UUID NOT NULL,
-    "wordSenseId" UUID NOT NULL,
+    "chapterId" TEXT NOT NULL,
+    "wordSenseId" TEXT NOT NULL,
     "sortOrder" INTEGER NOT NULL,
     "isNew" BOOLEAN NOT NULL DEFAULT true,
 
-    CONSTRAINT "chapter_words_pkey" PRIMARY KEY ("chapterId","wordSenseId")
+    PRIMARY KEY ("chapterId", "wordSenseId"),
+    CONSTRAINT "chapter_words_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "chapter_words_wordSenseId_fkey" FOREIGN KEY ("wordSenseId") REFERENCES "word_senses" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "sentences" (
-    "id" UUID NOT NULL,
-    "chapterId" UUID NOT NULL,
-    "text" VARCHAR(500) NOT NULL,
-    "translation" VARCHAR(600) NOT NULL,
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "chapterId" TEXT NOT NULL,
+    "text" TEXT NOT NULL,
+    "translation" TEXT NOT NULL,
     "difficulty" INTEGER NOT NULL,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "sentences_pkey" PRIMARY KEY ("id")
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "sentences_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "sentence_words" (
-    "sentenceId" UUID NOT NULL,
-    "wordSenseId" UUID NOT NULL,
+    "sentenceId" TEXT NOT NULL,
+    "wordSenseId" TEXT NOT NULL,
     "isMissing" BOOLEAN NOT NULL DEFAULT false,
 
-    CONSTRAINT "sentence_words_pkey" PRIMARY KEY ("sentenceId","wordSenseId")
+    PRIMARY KEY ("sentenceId", "wordSenseId"),
+    CONSTRAINT "sentence_words_sentenceId_fkey" FOREIGN KEY ("sentenceId") REFERENCES "sentences" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "sentence_words_wordSenseId_fkey" FOREIGN KEY ("wordSenseId") REFERENCES "word_senses" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "phrases" (
-    "id" UUID NOT NULL,
-    "language" VARCHAR(10) NOT NULL DEFAULT 'en-he',
-    "text" VARCHAR(160) NOT NULL,
-    "normalizedText" VARCHAR(180) NOT NULL,
-    "translation" VARCHAR(240) NOT NULL,
-    "example" VARCHAR(400) NOT NULL,
-    "exampleTranslation" VARCHAR(500) NOT NULL,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "phrases_pkey" PRIMARY KEY ("id")
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "language" TEXT NOT NULL DEFAULT 'en-he',
+    "text" TEXT NOT NULL,
+    "normalizedText" TEXT NOT NULL,
+    "translation" TEXT NOT NULL,
+    "example" TEXT NOT NULL,
+    "exampleTranslation" TEXT NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- CreateTable
 CREATE TABLE "chapter_phrases" (
-    "chapterId" UUID NOT NULL,
-    "phraseId" UUID NOT NULL,
+    "chapterId" TEXT NOT NULL,
+    "phraseId" TEXT NOT NULL,
     "sortOrder" INTEGER NOT NULL,
 
-    CONSTRAINT "chapter_phrases_pkey" PRIMARY KEY ("chapterId","phraseId")
+    PRIMARY KEY ("chapterId", "phraseId"),
+    CONSTRAINT "chapter_phrases_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "chapter_phrases_phraseId_fkey" FOREIGN KEY ("phraseId") REFERENCES "phrases" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "user_word_progress" (
-    "userId" UUID NOT NULL,
-    "wordSenseId" UUID NOT NULL,
-    "selfAssessment" "WordSelfAssessment",
+    "userId" TEXT NOT NULL,
+    "wordSenseId" TEXT NOT NULL,
+    "selfAssessment" TEXT,
     "correctCount" INTEGER NOT NULL DEFAULT 0,
     "incorrectCount" INTEGER NOT NULL DEFAULT 0,
     "attemptCount" INTEGER NOT NULL DEFAULT 0,
     "sessionCount" INTEGER NOT NULL DEFAULT 0,
-    "lastPracticedAt" TIMESTAMP(3),
-    "lastCorrectAt" TIMESTAMP(3),
+    "lastPracticedAt" DATETIME,
+    "lastCorrectAt" DATETIME,
     "successStreak" INTEGER NOT NULL DEFAULT 0,
-    "successfulExerciseTypes" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "successfulExerciseTypes" JSONB NOT NULL DEFAULT [],
     "confidence" INTEGER,
-    "nextReviewAt" TIMESTAMP(3),
-    "mastery" DOUBLE PRECISION NOT NULL DEFAULT 0,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "nextReviewAt" DATETIME,
+    "mastery" REAL NOT NULL DEFAULT 0,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL,
 
-    CONSTRAINT "user_word_progress_pkey" PRIMARY KEY ("userId","wordSenseId")
+    PRIMARY KEY ("userId", "wordSenseId"),
+    CONSTRAINT "user_word_progress_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "user_word_progress_wordSenseId_fkey" FOREIGN KEY ("wordSenseId") REFERENCES "word_senses" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "user_chapter_progress" (
-    "userId" UUID NOT NULL,
-    "chapterId" UUID NOT NULL,
-    "startedAt" TIMESTAMP(3),
-    "completedAt" TIMESTAMP(3),
+    "userId" TEXT NOT NULL,
+    "chapterId" TEXT NOT NULL,
+    "startedAt" DATETIME,
+    "completedAt" DATETIME,
     "newWordsSeen" INTEGER NOT NULL DEFAULT 0,
     "practiceCorrect" INTEGER NOT NULL DEFAULT 0,
     "practiceIncorrect" INTEGER NOT NULL DEFAULT 0,
-    "mastery" DOUBLE PRECISION NOT NULL DEFAULT 0,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "mastery" REAL NOT NULL DEFAULT 0,
+    "updatedAt" DATETIME NOT NULL,
 
-    CONSTRAINT "user_chapter_progress_pkey" PRIMARY KEY ("userId","chapterId")
+    PRIMARY KEY ("userId", "chapterId"),
+    CONSTRAINT "user_chapter_progress_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "user_chapter_progress_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "user_session_progress" (
-    "id" UUID NOT NULL,
-    "userId" UUID NOT NULL,
-    "chapterId" UUID NOT NULL,
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "chapterId" TEXT NOT NULL,
     "sessionNo" INTEGER NOT NULL,
-    "mode" VARCHAR(30) NOT NULL,
-    "status" "LearningSessionStatus" NOT NULL DEFAULT 'IN_PROGRESS',
+    "mode" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'IN_PROGRESS',
     "checkpoint" JSONB,
-    "startedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "completedAt" TIMESTAMP(3),
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "user_session_progress_pkey" PRIMARY KEY ("id")
+    "startedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "completedAt" DATETIME,
+    "updatedAt" DATETIME NOT NULL,
+    CONSTRAINT "user_session_progress_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "user_session_progress_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "game_sessions" (
-    "id" UUID NOT NULL,
-    "userId" UUID NOT NULL,
-    "learningSessionId" UUID,
-    "gameType" "GameType" NOT NULL,
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "learningSessionId" TEXT,
+    "gameType" TEXT NOT NULL,
     "score" INTEGER NOT NULL DEFAULT 0,
-    "startedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "completedAt" TIMESTAMP(3),
-
-    CONSTRAINT "game_sessions_pkey" PRIMARY KEY ("id")
+    "startedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "completedAt" DATETIME,
+    CONSTRAINT "game_sessions_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "game_sessions_learningSessionId_fkey" FOREIGN KEY ("learningSessionId") REFERENCES "user_session_progress" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "game_answers" (
-    "id" UUID NOT NULL,
-    "userId" UUID NOT NULL,
-    "gameSessionId" UUID NOT NULL,
-    "wordSenseId" UUID NOT NULL,
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "gameSessionId" TEXT NOT NULL,
+    "wordSenseId" TEXT NOT NULL,
     "isCorrect" BOOLEAN NOT NULL,
     "responseTimeMs" INTEGER NOT NULL,
     "attemptNumber" INTEGER NOT NULL,
     "details" JSONB,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "game_answers_pkey" PRIMARY KEY ("id")
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "game_answers_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "game_answers_gameSessionId_fkey" FOREIGN KEY ("gameSessionId") REFERENCES "game_sessions" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "game_answers_wordSenseId_fkey" FOREIGN KEY ("wordSenseId") REFERENCES "word_senses" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
 CREATE TABLE "user_learning_events" (
-    "id" UUID NOT NULL,
-    "userId" UUID NOT NULL,
-    "wordSenseId" UUID,
-    "chapterId" UUID,
-    "eventType" VARCHAR(80) NOT NULL,
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "wordSenseId" TEXT,
+    "chapterId" TEXT,
+    "eventType" TEXT NOT NULL,
     "details" JSONB,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "user_learning_events_pkey" PRIMARY KEY ("id")
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "user_learning_events_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "user_learning_events_wordSenseId_fkey" FOREIGN KEY ("wordSenseId") REFERENCES "word_senses" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "user_learning_events_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateIndex
@@ -363,78 +344,3 @@ CREATE INDEX "user_learning_events_userId_createdAt_idx" ON "user_learning_event
 
 -- CreateIndex
 CREATE INDEX "user_learning_events_wordSenseId_createdAt_idx" ON "user_learning_events"("wordSenseId", "createdAt");
-
--- AddForeignKey
-ALTER TABLE "auth_sessions" ADD CONSTRAINT "auth_sessions_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "user_invitations" ADD CONSTRAINT "user_invitations_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "chapters" ADD CONSTRAINT "chapters_levelId_fkey" FOREIGN KEY ("levelId") REFERENCES "levels"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "word_senses" ADD CONSTRAINT "word_senses_wordId_fkey" FOREIGN KEY ("wordId") REFERENCES "words"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "chapter_words" ADD CONSTRAINT "chapter_words_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "chapter_words" ADD CONSTRAINT "chapter_words_wordSenseId_fkey" FOREIGN KEY ("wordSenseId") REFERENCES "word_senses"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "sentences" ADD CONSTRAINT "sentences_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "sentence_words" ADD CONSTRAINT "sentence_words_sentenceId_fkey" FOREIGN KEY ("sentenceId") REFERENCES "sentences"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "sentence_words" ADD CONSTRAINT "sentence_words_wordSenseId_fkey" FOREIGN KEY ("wordSenseId") REFERENCES "word_senses"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "chapter_phrases" ADD CONSTRAINT "chapter_phrases_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "chapter_phrases" ADD CONSTRAINT "chapter_phrases_phraseId_fkey" FOREIGN KEY ("phraseId") REFERENCES "phrases"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "user_word_progress" ADD CONSTRAINT "user_word_progress_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "user_word_progress" ADD CONSTRAINT "user_word_progress_wordSenseId_fkey" FOREIGN KEY ("wordSenseId") REFERENCES "word_senses"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "user_chapter_progress" ADD CONSTRAINT "user_chapter_progress_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "user_chapter_progress" ADD CONSTRAINT "user_chapter_progress_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "user_session_progress" ADD CONSTRAINT "user_session_progress_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "user_session_progress" ADD CONSTRAINT "user_session_progress_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "game_sessions" ADD CONSTRAINT "game_sessions_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "game_sessions" ADD CONSTRAINT "game_sessions_learningSessionId_fkey" FOREIGN KEY ("learningSessionId") REFERENCES "user_session_progress"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "game_answers" ADD CONSTRAINT "game_answers_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "game_answers" ADD CONSTRAINT "game_answers_gameSessionId_fkey" FOREIGN KEY ("gameSessionId") REFERENCES "game_sessions"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "game_answers" ADD CONSTRAINT "game_answers_wordSenseId_fkey" FOREIGN KEY ("wordSenseId") REFERENCES "word_senses"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "user_learning_events" ADD CONSTRAINT "user_learning_events_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "user_learning_events" ADD CONSTRAINT "user_learning_events_wordSenseId_fkey" FOREIGN KEY ("wordSenseId") REFERENCES "word_senses"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "user_learning_events" ADD CONSTRAINT "user_learning_events_chapterId_fkey" FOREIGN KEY ("chapterId") REFERENCES "chapters"("id") ON DELETE SET NULL ON UPDATE CASCADE;

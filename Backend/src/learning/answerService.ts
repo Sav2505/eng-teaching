@@ -31,6 +31,10 @@ interface SessionCheckpoint {
   incorrectCount: number;
 }
 
+function readStringArray(value: Prisma.JsonValue | null | undefined): string[] {
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+}
+
 function readCheckpoint(value: Prisma.JsonValue | null): SessionCheckpoint {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return { wordSenseIds: [], answeredWordSenseIds: [], currentIndex: 0, correctCount: 0, incorrectCount: 0 };
@@ -76,7 +80,7 @@ export async function recordLearningAnswer(input: RecordAnswerInput) {
     const nextSuccessStreak = input.isCorrect ? (existing?.successStreak ?? 0) + 1 : 0;
     const nextSessionCount = (existing?.sessionCount ?? 0) + Number(!checkpoint.answeredWordSenseIds.includes(input.wordSenseId));
     const successfulExerciseTypes = [...new Set([
-      ...(existing?.successfulExerciseTypes ?? []),
+      ...readStringArray(existing?.successfulExerciseTypes),
       ...(input.isCorrect ? [input.exerciseType] : []),
     ])];
 

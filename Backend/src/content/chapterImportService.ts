@@ -340,6 +340,8 @@ export async function publishChapterWorkbook(
 
     return { chapterId, unchanged: false, contentVersion };
   }, {
+    maxWait: 15_000,
+    timeout: 60_000,
     isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
   });
 }

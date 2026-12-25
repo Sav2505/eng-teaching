@@ -3,7 +3,7 @@
 ## Current Foundation
 
 - The workspace retains React, TypeScript, Vite, Redux Toolkit, Express, and pnpm. The frontend is a data-backed learner app; it does not bundle sample vocabulary.
-- PostgreSQL is the source of truth for shared learning content and user-specific progress. Prisma owns the database schema and migrations.
+- Turso/libSQL (SQLite-compatible) is the source of truth for shared learning content and user-specific progress. Prisma Client connects through `@prisma/adapter-libsql`.
 - `Shared` contains transport/content interfaces only. Database models and business rules remain in the backend.
 - Chapter import uses `data/content-authoring/chapter-schema.json` as the canonical workbook and payload contract. Workbook instructions, headers, and dropdown validation are generated from its Excel metadata.
 - Authentication is invite-only. Admin authorization is enforced in backend middleware; hiding admin UI is not a security boundary.
@@ -12,13 +12,18 @@
 
 ## Local Development
 
-1. Copy `Backend/.env.example` to `Backend/.env`; set the local database URL and bootstrap Admin credentials when creating the first Admin.
-2. Start PostgreSQL with `docker compose up -d postgres`.
-3. Generate the client, apply the schema, and seed the built-in levels:
+1. Copy `Backend/.env.example` to `Backend/.env` if needed. Set `TURSO_URL` and `TURSO_TOKEN`; `LOCAL_DATABASE_URL=file:./dev.db` is used only to generate/test migrations locally.
+2. Generate the Prisma Client and create/update the local SQLite migration:
 
 	```powershell
 	pnpm --filter Backend db:generate
-	pnpm --filter Backend db:migrate
+	pnpm --filter Backend db:migrate -- --name schema_update
+	```
+
+3. Apply pending SQL migrations to the remote Turso database, then seed the built-in levels:
+
+	```powershell
+	pnpm --filter Backend db:deploy
 	pnpm --filter Backend db:seed
 	```
 
@@ -37,7 +42,7 @@
 
 	Vite uses port 5173 by default and selects the next free port if it is occupied.
 
-The local Compose credentials are for development only. Production secrets and database credentials must be supplied through the deployment environment.
+`db:migrate` targets only the local SQLite file. Remote Turso migrations are applied by `db:deploy` using a separate `_app_migrations` history table. Production credentials must be supplied through the deployment environment and must not be committed.
 
 ## Content Import Contract
 

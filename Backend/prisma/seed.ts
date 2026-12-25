@@ -1,6 +1,4 @@
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '../src/database/prisma';
 const initialLevels = [
   { code: 'beginner', name: 'Beginner', sortOrder: 1 },
   { code: 'elementary', name: 'Elementary', sortOrder: 2 },

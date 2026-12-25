@@ -30,27 +30,46 @@ vocabularyRouter.get('/due', asyncHandler(async (request, response) => {
 
 vocabularyRouter.get('/', asyncHandler(async (request, response) => {
   const search = typeof request.query.search === 'string' ? request.query.search.trim().slice(0, 100) : '';
+  const normalizedSearch = search.normalize('NFKC').toLocaleLowerCase('en-US');
   const status = typeof request.query.status === 'string' ? statusValues[request.query.status.toUpperCase()] : undefined;
   if (request.query.status && !status) {
     response.status(400).json({ error: 'Status must be KNOWN, MEDIUM, or UNKNOWN.' });
     return;
   }
-  const words = await prisma.userWordProgress.findMany({
+  const wordSenses = await prisma.wordSense.findMany({
     where: {
-      userId: request.user!.id,
-      ...(status ? { selfAssessment: status } : {}),
+      chapterLinks: { some: { chapter: { status: 'PUBLISHED', isEnabled: true, level: { isActive: true } } } },
+      ...(status ? { progress: { some: { userId: request.user!.id, selfAssessment: status } } } : {}),
       ...(search ? {
-        wordSense: {
-          OR: [
-            { word: { lemma: { contains: search, mode: 'insensitive' } } },
-            { translation: { contains: search } },
-          ],
-        },
+        OR: [
+          { word: { normalizedLemma: { contains: normalizedSearch } } },
+          { translation: { contains: search } },
+        ],
       } : {}),
     },
-    include: { wordSense: { include: { word: true, chapterLinks: { include: { chapter: { include: { level: true } } } } } } },
-    orderBy: [{ mastery: 'asc' }, { lastPracticedAt: 'asc' }],
+    include: {
+      word: true,
+      chapterLinks: { where: { chapter: { status: 'PUBLISHED', isEnabled: true } }, include: { chapter: { include: { level: true } } } },
+      progress: { where: { userId: request.user!.id } },
+    },
+    orderBy: [{ word: { lemma: 'asc' } }, { translation: 'asc' }],
     take: parseLimit(request.query.limit),
+  });
+  const words = wordSenses.map((wordSense) => {
+    const progress = wordSense.progress[0];
+    return {
+      wordSenseId: wordSense.id,
+      selfAssessment: progress?.selfAssessment ?? null,
+      mastery: progress?.mastery ?? 0,
+      nextReviewAt: progress?.nextReviewAt ?? null,
+      wordSense: {
+        word: wordSense.word,
+        translation: wordSense.translation,
+        partOfSpeech: wordSense.partOfSpeech,
+        exampleSentence: wordSense.exampleSentence,
+        chapterLinks: wordSense.chapterLinks,
+      },
+    };
   });
   response.json({ words });
 }));

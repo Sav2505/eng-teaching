@@ -22,10 +22,15 @@ function toLearningProgress(progress: {
   mastery: number;
   lastPracticedAt: Date | null;
   nextReviewAt: Date | null;
-  successfulExerciseTypes: string[];
+  successfulExerciseTypes: Prisma.JsonValue;
 } | null): WordLearningProgress | null {
   if (!progress) return null;
-  return progress;
+  return {
+    ...progress,
+    successfulExerciseTypes: Array.isArray(progress.successfulExerciseTypes)
+      ? progress.successfulExerciseTypes.filter((value): value is string => typeof value === 'string')
+      : [],
+  };
 }
 
 export async function startLearningSession(input: {
