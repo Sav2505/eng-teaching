@@ -1,0 +1,9 @@
+{
+  "name": "@english-learning/shared",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./interfaces/*": "./interfaces/*.ts"
+  }
+}

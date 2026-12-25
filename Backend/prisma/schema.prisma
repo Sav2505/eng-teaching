@@ -1,0 +1,352 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url = env("LOCAL_DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum WordSelfAssessment {
+  KNOWN
+  MEDIUM
+  UNKNOWN
+}
+
+enum ChapterStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum LearningSessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum GameType {
+  MEMORY
+  TARGET_SHOOTING
+  BASKETBALL
+  SENTENCE_COMPLETION
+}
+
+model User {
+  id                String                @id @default(uuid()) 
+  email             String                @unique 
+  name              String                
+  passwordHash      String                
+  role              UserRole              @default(USER)
+  dailyGoalMinutes  Int                   @default(10)
+  preferredStudyMode String               @default("MIXED") 
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  invitationsCreated UserInvitation[]     @relation("InvitationCreator")
+  authSessions      AuthSession[]
+  wordProgress      UserWordProgress[]
+  chapterProgress   UserChapterProgress[]
+  learningSessions  UserSessionProgress[]
+  gameSessions      GameSession[]
+  gameAnswers       GameAnswer[]
+  learningEvents    UserLearningEvent[]
+
+  @@map("users")
+}
+
+model AuthSession {
+  id         String    @id @default(uuid()) 
+  userId     String    
+  tokenHash  String    @unique 
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("auth_sessions")
+}
+
+model UserInvitation {
+  id          String    @id @default(uuid()) 
+  email       String    
+  role        UserRole  @default(USER)
+  tokenHash   String    @unique 
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdById String    
+  createdAt   DateTime  @default(now())
+  createdBy   User      @relation("InvitationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([email, expiresAt])
+  @@map("user_invitations")
+}
+
+model Level {
+  id        String    @id @default(uuid()) 
+  code      String    @unique 
+  name      String    
+  sortOrder Int       @unique
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  chapters  Chapter[]
+
+  @@map("levels")
+}
+
+model Chapter {
+  id             String                @id @default(uuid()) 
+  stableKey      String                @unique 
+  levelId        String                
+  number         Int
+  name           String                
+  description    String                
+  difficulty     Int?
+  sortOrder      Int
+  status         ChapterStatus         @default(DRAFT)
+  isEnabled      Boolean               @default(true)
+  sourceHash     String?               
+  contentVersion Int                   @default(1)
+  publishedAt    DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  level          Level                 @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  words          ChapterWord[]
+  sentences      Sentence[]
+  phrases        ChapterPhrase[]
+  userProgress   UserChapterProgress[]
+  learningSessions UserSessionProgress[]
+  learningEvents UserLearningEvent[]
+
+  @@unique([levelId, number])
+  @@index([levelId, sortOrder])
+  @@index([status, isEnabled, sortOrder])
+  @@map("chapters")
+}
+
+model Word {
+  id           String      @id @default(uuid()) 
+  language     String      @default("en") 
+  lemma        String      
+  normalizedLemma String   
+  createdAt    DateTime    @default(now())
+  senses       WordSense[]
+
+  @@unique([language, normalizedLemma])
+  @@index([language, lemma])
+  @@map("words")
+}
+
+model WordSense {
+  id                  String                @id @default(uuid()) 
+  wordId              String                
+  senseKey            String                @unique 
+  translation         String                
+  partOfSpeech        String                
+  exampleSentence     String                
+  exampleTranslation  String                
+  difficulty          Int
+  synonyms            Json @default("[]")
+  pronunciation       String?               
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  word                Word                  @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  chapterLinks        ChapterWord[]
+  sentenceLinks       SentenceWord[]
+  progress            UserWordProgress[]
+  gameAnswers         GameAnswer[]
+  learningEvents      UserLearningEvent[]
+
+  @@index([wordId, partOfSpeech])
+  @@index([difficulty])
+  @@map("word_senses")
+}
+
+model ChapterWord {
+  chapterId   String    
+  wordSenseId String    
+  sortOrder   Int
+  isNew       Boolean   @default(true)
+  chapter     Chapter   @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  wordSense   WordSense @relation(fields: [wordSenseId], references: [id], onDelete: Restrict)
+
+  @@id([chapterId, wordSenseId])
+  @@unique([chapterId, sortOrder])
+  @@index([wordSenseId, isNew])
+  @@map("chapter_words")
+}
+
+model Sentence {
+  id          String         @id @default(uuid()) 
+  chapterId   String         
+  text        String         
+  translation String         
+  difficulty  Int
+  createdAt   DateTime       @default(now())
+  chapter     Chapter        @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  wordLinks   SentenceWord[]
+
+  @@index([chapterId, difficulty])
+  @@map("sentences")
+}
+
+model SentenceWord {
+  sentenceId  String    
+  wordSenseId String    
+  isMissing   Boolean   @default(false)
+  sentence    Sentence  @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+  wordSense   WordSense @relation(fields: [wordSenseId], references: [id], onDelete: Restrict)
+
+  @@id([sentenceId, wordSenseId])
+  @@index([wordSenseId])
+  @@map("sentence_words")
+}
+
+model Phrase {
+  id                 String          @id @default(uuid()) 
+  language           String          @default("en-he") 
+  text               String          
+  normalizedText     String          
+  translation        String          
+  example            String          
+  exampleTranslation String          
+  createdAt          DateTime        @default(now())
+  chapterLinks       ChapterPhrase[]
+
+  @@unique([language, normalizedText])
+  @@map("phrases")
+}
+
+model ChapterPhrase {
+  chapterId String  
+  phraseId  String  
+  sortOrder Int
+  chapter   Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  phrase    Phrase  @relation(fields: [phraseId], references: [id], onDelete: Restrict)
+
+  @@id([chapterId, phraseId])
+  @@unique([chapterId, sortOrder])
+  @@map("chapter_phrases")
+}
+
+model UserWordProgress {
+  userId             String             
+  wordSenseId        String             
+  selfAssessment     WordSelfAssessment?
+  correctCount       Int                @default(0)
+  incorrectCount     Int                @default(0)
+  attemptCount       Int                @default(0)
+  sessionCount       Int                @default(0)
+  lastPracticedAt    DateTime?
+  lastCorrectAt      DateTime?
+  successStreak      Int                @default(0)
+  successfulExerciseTypes Json @default("[]")
+  confidence         Int?
+  nextReviewAt       DateTime?
+  mastery            Float              @default(0)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wordSense          WordSense          @relation(fields: [wordSenseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, wordSenseId])
+  @@index([userId, nextReviewAt])
+  @@index([userId, mastery])
+  @@map("user_word_progress")
+}
+
+model UserChapterProgress {
+  userId            String    
+  chapterId         String    
+  startedAt         DateTime?
+  completedAt       DateTime?
+  newWordsSeen      Int       @default(0)
+  practiceCorrect   Int       @default(0)
+  practiceIncorrect Int       @default(0)
+  mastery           Float     @default(0)
+  updatedAt         DateTime  @updatedAt
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapter           Chapter   @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@id([userId, chapterId])
+  @@index([userId, updatedAt])
+  @@map("user_chapter_progress")
+}
+
+model UserSessionProgress {
+  id          String                @id @default(uuid()) 
+  userId      String                
+  chapterId   String                
+  sessionNo   Int
+  mode        String                
+  status      LearningSessionStatus @default(IN_PROGRESS)
+  checkpoint  Json?
+  startedAt   DateTime              @default(now())
+  completedAt DateTime?
+  updatedAt   DateTime              @updatedAt
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapter     Chapter               @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  games       GameSession[]
+
+  @@unique([userId, chapterId, sessionNo])
+  @@index([userId, status, updatedAt])
+  @@map("user_session_progress")
+}
+
+model GameSession {
+  id                 String               @id @default(uuid()) 
+  userId             String               
+  learningSessionId  String?              
+  gameType           GameType
+  score              Int                  @default(0)
+  startedAt          DateTime             @default(now())
+  completedAt        DateTime?
+  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  learningSession    UserSessionProgress? @relation(fields: [learningSessionId], references: [id], onDelete: SetNull)
+  answers            GameAnswer[]
+
+  @@index([userId, startedAt])
+  @@map("game_sessions")
+}
+
+model GameAnswer {
+  id              String     @id @default(uuid()) 
+  userId          String     
+  gameSessionId   String     
+  wordSenseId     String     
+  isCorrect       Boolean
+  responseTimeMs  Int
+  attemptNumber   Int
+  details         Json?
+  createdAt       DateTime   @default(now())
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameSession     GameSession @relation(fields: [gameSessionId], references: [id], onDelete: Cascade)
+  wordSense       WordSense  @relation(fields: [wordSenseId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([wordSenseId, createdAt])
+  @@map("game_answers")
+}
+
+model UserLearningEvent {
+  id          String     @id @default(uuid()) 
+  userId      String     
+  wordSenseId String?    
+  chapterId   String?    
+  eventType   String     
+  details     Json?
+  createdAt   DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wordSense   WordSense? @relation(fields: [wordSenseId], references: [id], onDelete: SetNull)
+  chapter     Chapter?   @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([wordSenseId, createdAt])
+  @@map("user_learning_events")
+}

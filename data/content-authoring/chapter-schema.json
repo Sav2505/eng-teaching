@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://english-learning.app/schemas/chapter-package-v1.json",
+  "title": "English Learning Chapter Package",
+  "description": "Canonical content contract for an English-Hebrew learning chapter. Workbook layout metadata and cross-record import rules are defined below so the future importer can derive its behavior from this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["chapterInfo", "words", "sentences", "phrases"],
+  "properties": {
+    "chapterInfo": { "$ref": "#/$defs/chapterInfo" },
+    "words": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/word" }
+    },
+    "sentences": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/sentence" }
+    },
+    "phrases": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/phrase" }
+    }
+  },
+  "$defs": {
+    "difficulty": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3,
+      "description": "1 = introductory, 2 = moderate, 3 = challenging within the chapter's level."
+    },
+    "chapterInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["Chapter_Number", "Chapter_Name", "Level", "Description", "New_Words_Count", "Language"],
+      "properties": {
+        "Chapter_Number": { "type": "integer", "minimum": 1 },
+        "Chapter_Name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "Level": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Must match an active level in the application database. The value is not a fixed enum so levels can be added without changing this schema."
+        },
+        "Description": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "New_Words_Count": { "type": "integer", "minimum": 1 },
+        "Language": { "const": "en-he" }
+      }
+    },
+    "word": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["Word", "Translation", "Part_Of_Speech", "Example_Sentence", "Example_Translation", "Difficulty"],
+      "properties": {
+        "Word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "Translation": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "Part_Of_Speech": {
+          "type": "string",
+          "enum": ["noun", "verb", "adjective", "adverb", "pronoun", "preposition", "conjunction", "determiner", "interjection", "phrasal verb", "other"]
+        },
+        "Example_Sentence": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "Example_Translation": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "Difficulty": { "$ref": "#/$defs/difficulty" },
+        "Synonyms": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional. Separate multiple synonyms with |. Leave blank when none is appropriate."
+        },
+        "Pronunciation": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Simple pronunciation transcription; leave blank when uncertain."
+        }
+      }
+    },
+    "sentence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["Sentence", "Translation", "Target_Words", "Difficulty", "Missing_Word"],
+      "properties": {
+        "Sentence": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "Translation": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "Target_Words": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "One or more exact Word values, separated by | with optional surrounding spaces."
+        },
+        "Difficulty": { "$ref": "#/$defs/difficulty" },
+        "Missing_Word": { "type": "string", "minLength": 1, "maxLength": 100 }
+      }
+    },
+    "phrase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["Phrase", "Translation", "Example", "Example_Translation"],
+      "properties": {
+        "Phrase": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "Translation": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "Example": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "Example_Translation": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    }
+  },
+  "x-excel": {
+    "fileNamePattern": "English_Chapter_[NUMBER].xlsx",
+    "instructionRow": 1,
+    "headerRow": 2,
+    "firstDataRow": 3,
+    "mergedCellsAllowed": false,
+    "sheets": [
+      {
+        "name": "Chapter_Info",
+        "recordCount": 1,
+        "columns": ["Chapter_Number", "Chapter_Name", "Level", "Description", "New_Words_Count", "Language"],
+        "instruction": "Enter exactly one chapter record below the header. Level must match an active level in the app. Language is en-he."
+      },
+      {
+        "name": "Words",
+        "recordCount": "one row per word sense",
+        "columns": ["Word", "Translation", "Part_Of_Speech", "Example_Sentence", "Example_Translation", "Difficulty", "Synonyms", "Pronunciation"],
+        "instruction": "Enter one English word sense per row. Separate synonyms with |. Leave optional Synonyms or Pronunciation cells blank."
+      },
+      {
+        "name": "Sentences",
+        "recordCount": "zero or more",
+        "columns": ["Sentence", "Translation", "Target_Words", "Difficulty", "Missing_Word"],
+        "instruction": "Separate Target_Words with |. Missing_Word must be one of them and must appear in Sentence."
+      },
+      {
+        "name": "Phrases",
+        "recordCount": "zero or more",
+        "columns": ["Phrase", "Translation", "Example", "Example_Translation"],
+        "instruction": "Enter one useful English phrase and its natural Hebrew translation per row."
+      }
+    ],
+    "validation": {
+      "difficulty": { "type": "whole number", "minimum": 1, "maximum": 3 },
+      "language": ["en-he"],
+      "partOfSpeech": ["noun", "verb", "adjective", "adverb", "pronoun", "preposition", "conjunction", "determiner", "interjection", "phrasal verb", "other"],
+      "listDelimiter": "|"
+    }
+  },
+  "x-importRules": [
+    { "id": "chapter-info-singleton", "rule": "Chapter_Info contains exactly one non-empty data row." },
+    { "id": "word-count-matches", "rule": "The number of non-empty Words rows equals chapterInfo.New_Words_Count." },
+    { "id": "sentence-coverage", "rule": "Provide at least two sentences for each group of five new words; required count is 2 * ceil(wordCount / 5)." },
+    { "id": "targets-exist", "rule": "Every parsed Target_Words entry matches a Word value in this package or an existing central Word in the database after trim and case-insensitive comparison." },
+    { "id": "missing-word-valid", "rule": "Missing_Word matches one Target_Words entry and appears in Sentence as a whole word or phrase, ignoring case." },
+    { "id": "duplicate-sense-review", "rule": "Repeated normalized English words are not silently merged. Distinct translations or parts of speech are treated as candidate senses and flagged for Admin review when ambiguous." },
+    { "id": "chapter-identity", "rule": "Stable chapter key is the normalized Level value plus Chapter_Number. Re-imports target that key and must require explicit approval before replacing published content." },
+    { "id": "chapter-difficulty", "rule": "When Chapter difficulty is needed, derive the initial value as the median Words.Difficulty; Admin may adjust it later." },
+    { "id": "publication-defaults", "rule": "Imported content starts as DRAFT and enabled=true; publication is an explicit Admin action." },
+    { "id": "normalization", "rule": "Trim text cells and normalize English matching with Unicode NFKC plus case-insensitive comparison. Preserve original display text." }
+  ]
+}
